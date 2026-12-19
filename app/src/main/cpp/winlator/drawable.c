@@ -107,17 +107,28 @@ Java_com_winlator_cmod_xserver_Drawable_copyArea(JNIEnv *env, jclass obj, jshort
         return;
     }
 
+    if (width <= 0 || height <= 0 || srcX < 0 || srcY < 0 || dstX < 0 || dstY < 0 || srcStride <= 0 || dstStride <= 0) return;
     jlong srcLength = (*env)->GetDirectBufferCapacity(env, srcData);
     jlong dstLength = (*env)->GetDirectBufferCapacity(env, dstData);
+    jlong copyAmount = (jlong)width * 4;
+    jlong srcLast = ((jlong)srcX + (jlong)(height - 1 + srcY) * srcStride) * 4;
+    jlong dstLast = ((jlong)dstX + (jlong)(height - 1 + dstY) * dstStride) * 4;
+    if (srcLength <= 0 || dstLength <= 0 || (jlong)srcX + width > srcStride || (jlong)dstX + width > dstStride ||
+        srcLast + copyAmount > srcLength || dstLast + copyAmount > dstLength) return;
 
-    if (srcX != 0 || srcY != 0 || dstX != 0 || dstY != 0 || srcLength != dstLength) {
-        int copyAmount = width * 4;
-        for (int16_t y = 0; y < height; y++) {
-            memcpy(dstDataAddr + (dstX + (y + dstY) * dstStride) * 4,
-                   srcDataAddr + (srcX + (y + srcY) * srcStride) * 4, copyAmount);
-        }
-    } else {
-        memcpy(dstDataAddr, srcDataAddr, dstLength);
+    bool sameBuf = (srcDataAddr == dstDataAddr);
+    if (srcX == 0 && srcY == 0 && dstX == 0 && dstY == 0 && srcStride == dstStride && width == srcStride &&
+        srcLength == dstLength && (jlong)height * dstStride * 4 == dstLength) {
+        if (sameBuf) memmove(dstDataAddr, srcDataAddr, (size_t)dstLength);
+        else memcpy(dstDataAddr, srcDataAddr, (size_t)dstLength);
+        return;
+    }
+    int step = (sameBuf && dstY > srcY) ? -1 : 1;
+    for (int16_t y = (step < 0 ? height - 1 : 0); step < 0 ? y >= 0 : y < height; y += step) {
+        uint8_t *dstRow = dstDataAddr + ((jlong)dstX + (jlong)(y + dstY) * dstStride) * 4;
+        uint8_t *srcRow = srcDataAddr + ((jlong)srcX + (jlong)(y + srcY) * srcStride) * 4;
+        if (sameBuf) memmove(dstRow, srcRow, (size_t)copyAmount);
+        else memcpy(dstRow, srcRow, (size_t)copyAmount);
     }
 }
 
@@ -134,6 +145,14 @@ Java_com_winlator_cmod_xserver_Drawable_copyAreaOp(JNIEnv *env, jclass obj, jsho
         printf("Error: NULL buffer address in copyAreaOp\n");
         return;
     }
+    if (width <= 0 || height <= 0 || srcX < 0 || srcY < 0 || dstX < 0 || dstY < 0 || srcStride <= 0 || dstStride <= 0) return;
+    jlong srcLength = (*env)->GetDirectBufferCapacity(env, srcData);
+    jlong dstLength = (*env)->GetDirectBufferCapacity(env, dstData);
+    jlong copyAmount = (jlong)width * 4;
+    jlong srcLast = ((jlong)srcX + (jlong)(height - 1 + srcY) * srcStride) * 4;
+    jlong dstLast = ((jlong)dstX + (jlong)(height - 1 + dstY) * dstStride) * 4;
+    if (srcLength <= 0 || dstLength <= 0 || (jlong)srcX + width > srcStride || (jlong)dstX + width > dstStride ||
+        srcLast + copyAmount > srcLength || dstLast + copyAmount > dstLength) return;
 
     for (int16_t y = 0; y < height; y++) {
         for (int16_t x = 0; x < width; x++) {
