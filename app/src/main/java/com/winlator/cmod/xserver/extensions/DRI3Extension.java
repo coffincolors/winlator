@@ -154,6 +154,7 @@ public class DRI3Extension implements Extension {
     private void pixmapFromHardwareBuffer(XClient client, int pixmapId, short width, short height, byte depth, int fd) throws IOException, XRequestError {
         try {
             GPUImage gpuImage = new GPUImage(fd);
+            if (!gpuImage.isValid()) { gpuImage.destroy(); throw new BadAlloc(); }
             Drawable drawable = client.xServer.drawableManager.createDrawable(pixmapId, gpuImage.getStride(), height, depth);
             drawable.setTexture(gpuImage);
             client.xServer.pixmapManager.createPixmap(drawable);
