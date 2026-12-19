@@ -1,7 +1,7 @@
 package com.winlator.cmod.xserver;
 
 import android.util.SparseArray;
-
+import com.winlator.cmod.renderer.GPUImage;
 import java.nio.IntBuffer;
 
 public class CursorManager extends XResourceManager {
@@ -31,6 +31,14 @@ public class CursorManager extends XResourceManager {
     }
 
     private static boolean isEmptyMaskImage(Drawable maskImage) {
+        if (maskImage.getTexture() instanceof GPUImage) {
+            try (GPUImage.BufferLock lock = ((GPUImage)maskImage.getTexture()).lock(GPUImage.LOCK_READ)) {
+                if (lock == null) return true;
+                IntBuffer data = lock.data.asIntBuffer();
+                for (int i = 0; i < data.capacity(); i++) if (data.get(i) != 0) return false;
+                return true;
+            }
+        }
         IntBuffer maskData = maskImage.getData().asIntBuffer();
         boolean result = true;
         for (int i = 0; i < maskData.capacity(); i++) {
